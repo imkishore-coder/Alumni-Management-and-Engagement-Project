@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Profile — Alumni Connect</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<link href="../../css/design-system.css" rel="stylesheet">
+</head>
+<body>
+
+<div class="app-shell">
+  <div id="shellSidebarSlot"></div>
+  <div class="main-content">
+    <div id="shellTopbarSlot"></div>
+
+    <main class="page-body">
+      <div class="row g-3">
+        <div class="col-lg-4">
+          <div class="card-surface p-4 text-center">
+            <div class="position-relative d-inline-block mb-3">
+              <div class="seal-ring" id="avatarDisplay" style="width:96px;height:96px;font-size:2rem;background:var(--color-ink);color:#fff;overflow:hidden;">?</div>
+              <button class="btn btn-sm btn-amber rounded-circle position-absolute bottom-0 end-0" style="width:32px;height:32px;padding:0;" onclick="document.getElementById('photoInput').click()">
+                <i class="bi bi-camera"></i>
+              </button>
+              <input type="file" id="photoInput" accept="image/png,image/jpeg,image/webp,image/gif" class="d-none">
+            </div>
+            <h4 class="display-font mb-0" id="displayName">—</h4>
+            <div class="text-secondary small mb-2" id="displayTitle">—</div>
+            <div id="verifiedBadge"></div>
+          </div>
+        </div>
+
+        <div class="col-lg-8">
+          <div class="card-surface p-4">
+            <h3 class="display-font fs-5 mb-3">Edit Profile</h3>
+            <form id="profileForm">
+              <div class="row g-3">
+                <div class="col-6">
+                  <label class="form-label fw-medium">First name</label>
+                  <input class="form-control" name="firstName" required>
+                </div>
+                <div class="col-6">
+                  <label class="form-label fw-medium">Last name</label>
+                  <input class="form-control" name="lastName" required>
+                </div>
+                <div class="col-6">
+                  <label class="form-label fw-medium">Phone</label>
+                  <input class="form-control" name="phoneNumber">
+                </div>
+                <div class="col-6">
+                  <label class="form-label fw-medium">Department</label>
+                  <input class="form-control" name="department" required>
+                </div>
+                <div class="col-6">
+                  <label class="form-label fw-medium">Current company</label>
+                  <input class="form-control" name="currentCompany">
+                </div>
+                <div class="col-6">
+                  <label class="form-label fw-medium">Job title</label>
+                  <input class="form-control" name="jobTitle">
+                </div>
+                <div class="col-4">
+                  <label class="form-label fw-medium">Years of experience</label>
+                  <input type="number" step="0.5" min="0" class="form-control" name="yearsOfExperience">
+                </div>
+                <div class="col-4">
+                  <label class="form-label fw-medium">Industry</label>
+                  <input class="form-control" name="industry">
+                </div>
+                <div class="col-4">
+                  <label class="form-label fw-medium">Graduation year</label>
+                  <input type="number" class="form-control" name="graduationYear" min="1960" max="2026">
+                </div>
+                <div class="col-6">
+                  <label class="form-label fw-medium">LinkedIn URL</label>
+                  <input type="url" class="form-control" name="linkedinUrl">
+                </div>
+                <div class="col-6">
+                  <label class="form-label fw-medium">GitHub URL</label>
+                  <input type="url" class="form-control" name="githubUrl">
+                </div>
+                <div class="col-12">
+                  <label class="form-label fw-medium">Skills <span class="text-secondary">(comma-separated)</span></label>
+                  <input class="form-control" name="skills" placeholder="Leadership, Product Strategy, SQL">
+                </div>
+                <div class="col-12">
+                  <label class="form-label fw-medium">Bio</label>
+                  <textarea class="form-control" name="bio" rows="3"></textarea>
+                </div>
+
+                <div class="col-12">
+                  <hr>
+                  <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" role="switch" id="isMentorCheck" name="isMentor">
+                    <label class="form-check-label fw-medium" for="isMentorCheck">I'm available to mentor students</label>
+                  </div>
+                  <div id="mentorBioField" class="d-none">
+                    <label class="form-label fw-medium">Mentor bio <span class="text-secondary">(shown to students browsing mentors)</span></label>
+                    <textarea class="form-control" name="mentorBio" rows="2" placeholder="What can you help students with?"></textarea>
+                  </div>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-brand mt-4" id="saveProfileBtn">Save Changes</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="../../js/api.js"></script>
+<script src="../../js/ui.js"></script>
+<script src="../../js/layout.js"></script>
+<script>
+  const user = Auth.guard('ALUMNI');
+  if (user) {
+    renderAppShell('profile', 'My Profile');
+    loadProfile();
+    document.getElementById('profileForm').addEventListener('submit', saveProfile);
+    document.getElementById('photoInput').addEventListener('change', uploadPhoto);
+    document.getElementById('isMentorCheck').addEventListener('change', toggleMentorBioField);
+  }
+
+  function toggleMentorBioField() {
+    document.getElementById('mentorBioField').classList.toggle('d-none', !document.getElementById('isMentorCheck').checked);
+  }
+
+  async function loadProfile() {
+    try {
+      const res = await Api.get('/alumni/profile');
+      const p = res.data;
+      renderProfileHeader(p);
+
+      const form = document.getElementById('profileForm');
+      form.firstName.value = p.firstName || '';
+      form.lastName.value = p.lastName || '';
+      form.phoneNumber.value = p.phoneNumber || '';
+      form.department.value = p.department || '';
+      form.currentCompany.value = p.currentCompany || '';
+      form.jobTitle.value = p.jobTitle || '';
+      form.yearsOfExperience.value = p.yearsOfExperience || '';
+      form.industry.value = p.industry || '';
+      form.graduationYear.value = p.graduationYear || '';
+      form.linkedinUrl.value = p.linkedinUrl || '';
+      form.githubUrl.value = p.githubUrl || '';
+      form.skills.value = p.skills || '';
+      form.bio.value = p.bio || '';
+      form.isMentor.checked = !!p.isMentor;
+      form.mentorBio.value = p.mentorBio || '';
+      toggleMentorBioField();
+    } catch (err) {
+      showApiError(err, 'Could not load your profile.');
+    }
+  }
+
+  function renderProfileHeader(p) {
+    document.getElementById('displayName').textContent = `${p.firstName} ${p.lastName}`;
+    document.getElementById('displayTitle').textContent = [p.jobTitle, p.currentCompany].filter(Boolean).join(' at ') || p.email;
+    document.getElementById('verifiedBadge').innerHTML = p.isVerified
+      ? '<span class="status-pill pill-success"><i class="bi bi-patch-check-fill me-1"></i>Verified Alumnus</span>'
+      : '<span class="status-pill pill-warning">Pending Verification</span>';
+
+    const avatar = document.getElementById('avatarDisplay');
+    if (p.profilePictureUrl) {
+      avatar.innerHTML = `<img src="${fileUrl(p.profilePictureUrl)}" style="width:100%;height:100%;object-fit:cover;" alt="Profile photo">`;
+    } else {
+      avatar.textContent = `${(p.firstName||'?')[0]}${(p.lastName||'')[0]||''}`;
+    }
+  }
+
+  async function saveProfile(e) {
+    e.preventDefault();
+    const form = e.target;
+    const btn = document.getElementById('saveProfileBtn');
+    renderFieldErrors(form, null);
+
+    try {
+      setButtonLoading(btn, true, 'Saving...');
+      const res = await Api.put('/alumni/profile', {
+        firstName: form.firstName.value.trim(),
+        lastName: form.lastName.value.trim(),
+        phoneNumber: form.phoneNumber.value.trim() || null,
+        department: form.department.value.trim(),
+        currentCompany: form.currentCompany.value.trim() || null,
+        jobTitle: form.jobTitle.value.trim() || null,
+        yearsOfExperience: form.yearsOfExperience.value ? parseFloat(form.yearsOfExperience.value) : null,
+        industry: form.industry.value.trim() || null,
+        graduationYear: form.graduationYear.value ? parseInt(form.graduationYear.value, 10) : null,
+        linkedinUrl: form.linkedinUrl.value.trim() || null,
+        githubUrl: form.githubUrl.value.trim() || null,
+        skills: form.skills.value.trim() || null,
+        bio: form.bio.value.trim() || null,
+        isMentor: form.isMentor.checked,
+        mentorBio: form.isMentor.checked ? (form.mentorBio.value.trim() || null) : null,
+      });
+      renderProfileHeader(res.data);
+      showToast('Profile updated successfully', 'success');
+    } catch (err) {
+      if (err.fieldErrors) renderFieldErrors(form, err.fieldErrors);
+      else showApiError(err, 'Could not update your profile.');
+    } finally {
+      setButtonLoading(btn, false);
+    }
+  }
+
+  async function uploadPhoto(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('Image must be smaller than 5MB.', 'error');
+      return;
+    }
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const res = await Api.upload('/alumni/profile/profile-picture', formData);
+      renderProfileHeader(res.data);
+      showToast('Profile picture updated', 'success');
+    } catch (err) {
+      showApiError(err, 'Could not upload photo.');
+    } finally {
+      e.target.value = '';
+    }
+  }
+</script>
+</body>
+</html>

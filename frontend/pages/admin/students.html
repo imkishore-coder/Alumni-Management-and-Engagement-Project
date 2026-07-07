@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Students — Alumni Connect</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<link href="../../css/design-system.css" rel="stylesheet">
+</head>
+<body>
+
+<div class="app-shell">
+  <div id="shellSidebarSlot"></div>
+  <div class="main-content">
+    <div id="shellTopbarSlot"></div>
+
+    <main class="page-body">
+      <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div class="d-flex gap-2 flex-grow-1" style="max-width:480px;">
+          <input type="search" class="form-control" id="searchInput" placeholder="Search by name, email, or roll number...">
+          <select class="form-select" id="departmentFilter" style="max-width:180px;">
+            <option value="">All departments</option>
+          </select>
+        </div>
+        <button class="btn btn-amber" data-bs-toggle="modal" data-bs-target="#studentModal" id="addStudentBtn">
+          <i class="bi bi-plus-lg me-1"></i> Add Student
+        </button>
+      </div>
+
+      <div class="card-surface">
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr class="text-secondary small text-uppercase">
+                <th class="ps-4">Name</th>
+                <th>Email</th>
+                <th>Department</th>
+                <th>Year</th>
+                <th>Roll No.</th>
+                <th>Profile</th>
+                <th class="text-end pe-4">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="studentsTableBody">
+              <tr><td colspan="7" class="p-4"><div class="skeleton" style="height:40px;"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <nav class="d-flex justify-content-between align-items-center mt-3">
+        <div class="text-secondary small" id="resultsSummary"></div>
+        <ul class="pagination mb-0" id="paginationControls"></ul>
+      </nav>
+    </main>
+  </div>
+</div>
+
+<!-- Add/Edit Student Modal -->
+<div class="modal fade" id="studentModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <form id="studentForm">
+        <div class="modal-header">
+          <h5 class="modal-title display-font" id="studentModalTitle">Add Student</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="studentId" name="studentId">
+          <div class="row g-3">
+            <div class="col-6">
+              <label class="form-label fw-medium">First name</label>
+              <input class="form-control" name="firstName" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label fw-medium">Last name</label>
+              <input class="form-control" name="lastName" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label fw-medium">Email</label>
+              <input type="email" class="form-control" name="email" required>
+            </div>
+            <div class="col-6" id="passwordField">
+              <label class="form-label fw-medium">Password</label>
+              <input type="password" class="form-control" name="password" minlength="8">
+            </div>
+            <div class="col-6">
+              <label class="form-label fw-medium">Phone</label>
+              <input class="form-control" name="phoneNumber">
+            </div>
+            <div class="col-6" id="rollNumberField">
+              <label class="form-label fw-medium">Roll number</label>
+              <input class="form-control" name="rollNumber">
+            </div>
+            <div class="col-6">
+              <label class="form-label fw-medium">Department</label>
+              <input class="form-control" name="department" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label fw-medium">Course</label>
+              <input class="form-control" name="course">
+            </div>
+            <div class="col-6">
+              <label class="form-label fw-medium">Current year</label>
+              <select class="form-select" name="currentYear">
+                <option value="1">1st year</option>
+                <option value="2">2nd year</option>
+                <option value="3">3rd year</option>
+                <option value="4">4th year</option>
+                <option value="5">5th year</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label fw-medium">Expected graduation year</label>
+              <input type="number" class="form-control" name="expectedGraduationYear" min="2024" max="2035">
+            </div>
+            <div class="col-6">
+              <label class="form-label fw-medium">CGPA</label>
+              <input type="number" step="0.01" min="0" max="10" class="form-control" name="cgpa">
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-medium">Skills <span class="text-secondary">(comma-separated)</span></label>
+              <input class="form-control" name="skills" placeholder="Java, React, SQL">
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-medium">Bio</label>
+              <textarea class="form-control" name="bio" rows="2"></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-brand" id="saveStudentBtn">Save Student</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- View Profile Modal -->
+<div class="modal fade" id="viewProfileModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title display-font">Student Profile</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="viewProfileBody"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../../js/api.js"></script>
+<script src="../../js/ui.js"></script>
+<script src="../../js/layout.js"></script>
+<script>
+  const user = Auth.guard('ADMIN');
+  if (user) {
+    renderAppShell('students', 'Students');
+    init();
+  }
+
+  let currentPage = 0;
+  const pageSize = 10;
+  let searchDebounce = null;
+  let studentModal, viewProfileModal;
+  /** Keyed cache of the last-rendered row data, avoiding any need to embed
+   *  raw student data inside onclick/HTML attributes (which would risk
+   *  broken parsing or XSS if a name/bio ever contained quotes or HTML-like
+   *  characters). Refreshed on every render. */
+  let studentDataCache = {};
+
+  function init() {
+    studentModal = new bootstrap.Modal(document.getElementById('studentModal'));
+    viewProfileModal = new bootstrap.Modal(document.getElementById('viewProfileModal'));
+
+    loadStudents();
+
+    document.getElementById('searchInput').addEventListener('input', () => {
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => { currentPage = 0; loadStudents(); }, 350);
+    });
+    document.getElementById('departmentFilter').addEventListener('change', () => { currentPage = 0; loadStudents(); });
+
+    document.getElementById('addStudentBtn').addEventListener('click', () => openStudentModal(null));
+    document.getElementById('studentForm').addEventListener('submit', saveStudent);
+
+    document.getElementById('studentModal').addEventListener('hidden.bs.modal', () => {
+      document.getElementById('studentForm').reset();
+      renderFieldErrors(document.getElementById('studentForm'), null);
+    });
+  }
+
+  async function loadStudents() {
+    const tbody = document.getElementById('studentsTableBody');
+    tbody.innerHTML = `<tr><td colspan="7" class="p-4"><div class="skeleton" style="height:40px;"></div></td></tr>`;
+
+    const keyword = document.getElementById('searchInput').value.trim();
+    const department = document.getElementById('departmentFilter').value;
+    const params = new URLSearchParams({ page: currentPage, size: pageSize });
+    if (keyword) params.set('keyword', keyword);
+    if (department) params.set('department', department);
+
+    try {
+      const res = await Api.get(`/admin/students?${params.toString()}`);
+      renderStudentsTable(res.data);
+      renderPagination(res.data);
+      populateDepartmentFilter(res.data.content);
+    } catch (err) {
+      showApiError(err, 'Could not load students.');
+      renderEmptyState(tbody.parentElement.parentElement, { icon: 'bi-exclamation-triangle', title: 'Could not load students' });
+    }
+  }
+
+  function renderStudentsTable(paged) {
+    const tbody = document.getElementById('studentsTableBody');
+    studentDataCache = {};
+    if (!paged.content || paged.content.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><i class="bi bi-search"></i>No students found</div></td></tr>`;
+      return;
+    }
+    paged.content.forEach(s => { studentDataCache[s.studentId] = s; });
+    tbody.innerHTML = paged.content.map(s => `
+      <tr>
+        <td class="ps-4">
+          <div class="d-flex align-items-center gap-2">
+            <div class="seal-ring" style="width:32px;height:32px;font-size:0.7rem;background:var(--color-ink);color:#fff;">
+              ${escapeHtml((s.firstName||'?')[0])}${escapeHtml((s.lastName||'')[0]||'')}
+            </div>
+            <span class="fw-medium">${escapeHtml(s.firstName)} ${escapeHtml(s.lastName)}</span>
+          </div>
+        </td>
+        <td class="text-secondary">${escapeHtml(s.email)}</td>
+        <td>${escapeHtml(s.department)}</td>
+        <td>${s.currentYear ? s.currentYear + getOrdinalSuffix(s.currentYear) + ' yr' : '—'}</td>
+        <td>${escapeHtml(s.rollNumber || '—')}</td>
+        <td style="width:90px;">
+          <div class="progress" style="height:6px;">
+            <div class="progress-bar" style="width:${s.profileCompletionPct||0}%;background:var(--color-amber);"></div>
+          </div>
+          <span class="small text-secondary">${s.profileCompletionPct||0}%</span>
+        </td>
+        <td class="text-end pe-4">
+          <button class="btn btn-sm btn-outline-secondary" onclick="viewStudent(${s.studentId})" title="View"><i class="bi bi-eye"></i></button>
+          <button class="btn btn-sm btn-outline-secondary" onclick="openStudentModal(studentDataCache[${s.studentId}])" title="Edit"><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-sm btn-outline-danger" onclick="deleteStudent(${s.studentId})" title="Delete"><i class="bi bi-trash"></i></button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function getOrdinalSuffix(n) {
+    if (n === 1) return 'st'; if (n === 2) return 'nd'; if (n === 3) return 'rd'; return 'th';
+  }
+
+  function populateDepartmentFilter(students) {
+    const select = document.getElementById('departmentFilter');
+    const existing = new Set(Array.from(select.options).map(o => o.value));
+    (students || []).forEach(s => {
+      if (s.department && !existing.has(s.department)) {
+        existing.add(s.department);
+        const opt = document.createElement('option');
+        opt.value = s.department; opt.textContent = s.department;
+        select.appendChild(opt);
+      }
+    });
+  }
+
+  function renderPagination(paged) {
+    document.getElementById('resultsSummary').textContent =
+      `Showing ${paged.content.length} of ${paged.totalElements} students`;
+
+    const ul = document.getElementById('paginationControls');
+    ul.innerHTML = '';
+    for (let i = 0; i < paged.totalPages; i++) {
+      const li = document.createElement('li');
+      li.className = `page-item ${i === paged.pageNumber ? 'active' : ''}`;
+      li.innerHTML = `<button class="page-link">${i + 1}</button>`;
+      li.querySelector('button').addEventListener('click', () => { currentPage = i; loadStudents(); });
+      ul.appendChild(li);
+    }
+  }
+
+  function openStudentModal(student) {
+    const form = document.getElementById('studentForm');
+    const isEdit = !!student;
+    document.getElementById('studentModalTitle').textContent = isEdit ? 'Edit Student' : 'Add Student';
+    document.getElementById('passwordField').classList.toggle('d-none', isEdit);
+    document.getElementById('rollNumberField').classList.toggle('d-none', isEdit);
+    form.querySelector('[name="password"]').required = !isEdit;
+    form.querySelector('[name="email"]').disabled = isEdit;
+
+    if (isEdit) {
+      form.studentId.value = student.studentId;
+      form.firstName.value = student.firstName || '';
+      form.lastName.value = student.lastName || '';
+      form.email.value = student.email || '';
+      form.phoneNumber.value = student.phoneNumber || '';
+      form.department.value = student.department || '';
+      form.course.value = student.course || '';
+      form.currentYear.value = student.currentYear || '1';
+      form.expectedGraduationYear.value = student.expectedGraduationYear || '';
+      form.cgpa.value = student.cgpa || '';
+      form.skills.value = student.skills || '';
+      form.bio.value = student.bio || '';
+    } else {
+      form.reset();
+      form.studentId.value = '';
+    }
+    studentModal.show();
+  }
+
+  async function saveStudent(e) {
+    e.preventDefault();
+    const form = e.target;
+    const btn = document.getElementById('saveStudentBtn');
+    renderFieldErrors(form, null);
+
+    const studentId = form.studentId.value;
+    const isEdit = !!studentId;
+
+    try {
+      setButtonLoading(btn, true, 'Saving...');
+      if (isEdit) {
+        await Api.put(`/admin/students/${studentId}`, {
+          firstName: form.firstName.value.trim(),
+          lastName: form.lastName.value.trim(),
+          phoneNumber: form.phoneNumber.value.trim() || null,
+          department: form.department.value.trim(),
+          course: form.course.value.trim() || null,
+          currentYear: parseInt(form.currentYear.value, 10),
+          expectedGraduationYear: form.expectedGraduationYear.value ? parseInt(form.expectedGraduationYear.value, 10) : null,
+          cgpa: form.cgpa.value ? parseFloat(form.cgpa.value) : null,
+          skills: form.skills.value.trim() || null,
+          bio: form.bio.value.trim() || null,
+        });
+        showToast('Student updated successfully', 'success');
+      } else {
+        await Api.post('/admin/students', {
+          firstName: form.firstName.value.trim(),
+          lastName: form.lastName.value.trim(),
+          email: form.email.value.trim(),
+          password: form.password.value,
+          phoneNumber: form.phoneNumber.value.trim() || null,
+          rollNumber: form.rollNumber.value.trim(),
+          department: form.department.value.trim(),
+          course: form.course.value.trim() || null,
+          currentYear: parseInt(form.currentYear.value, 10),
+          expectedGraduationYear: form.expectedGraduationYear.value ? parseInt(form.expectedGraduationYear.value, 10) : null,
+        });
+        showToast('Student added successfully', 'success');
+      }
+      studentModal.hide();
+      loadStudents();
+    } catch (err) {
+      if (err.fieldErrors) renderFieldErrors(form, err.fieldErrors);
+      else showApiError(err, 'Could not save student.');
+    } finally {
+      setButtonLoading(btn, false);
+    }
+  }
+
+  async function viewStudent(studentId) {
+    try {
+      const res = await Api.get(`/admin/students/${studentId}`);
+      const s = res.data;
+      document.getElementById('viewProfileBody').innerHTML = `
+        <div class="text-center mb-3">
+          <div class="seal-ring mx-auto mb-2" style="width:64px;height:64px;font-size:1.3rem;background:var(--color-ink);color:#fff;">
+            ${escapeHtml((s.firstName||'?')[0])}${escapeHtml((s.lastName||'')[0]||'')}
+          </div>
+          <h4 class="display-font mb-0">${escapeHtml(s.firstName)} ${escapeHtml(s.lastName)}</h4>
+          <div class="text-secondary small">${escapeHtml(s.email)}</div>
+        </div>
+        <dl class="row small mb-0">
+          <dt class="col-5 text-secondary">Department</dt><dd class="col-7">${escapeHtml(s.department)}</dd>
+          <dt class="col-5 text-secondary">Course</dt><dd class="col-7">${escapeHtml(s.course || '—')}</dd>
+          <dt class="col-5 text-secondary">Year</dt><dd class="col-7">${s.currentYear || '—'}</dd>
+          <dt class="col-5 text-secondary">Roll Number</dt><dd class="col-7">${escapeHtml(s.rollNumber || '—')}</dd>
+          <dt class="col-5 text-secondary">CGPA</dt><dd class="col-7">${s.cgpa ?? '—'}</dd>
+          <dt class="col-5 text-secondary">Skills</dt><dd class="col-7">${escapeHtml(s.skills || '—')}</dd>
+          <dt class="col-5 text-secondary">Bio</dt><dd class="col-7">${escapeHtml(s.bio || '—')}</dd>
+          <dt class="col-5 text-secondary">Profile Completion</dt><dd class="col-7">${s.profileCompletionPct || 0}%</dd>
+        </dl>
+      `;
+      viewProfileModal.show();
+    } catch (err) {
+      showApiError(err, 'Could not load student profile.');
+    }
+  }
+
+  async function deleteStudent(studentId) {
+    const student = studentDataCache[studentId];
+    const name = student ? `${student.firstName} ${student.lastName}` : 'this student';
+    if (!confirm(`Delete ${name}? This will permanently remove their account and cannot be undone.`)) return;
+    try {
+      await Api.delete(`/admin/students/${studentId}`);
+      showToast('Student deleted', 'success');
+      loadStudents();
+    } catch (err) {
+      showApiError(err, 'Could not delete student.');
+    }
+  }
+</script>
+</body>
+</html>

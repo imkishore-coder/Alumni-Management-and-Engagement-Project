@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — Alumni Connect</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<link href="../../css/design-system.css" rel="stylesheet">
+</head>
+<body>
+
+<div class="app-shell">
+  <div id="shellSidebarSlot"></div>
+  <div class="main-content">
+    <div id="shellTopbarSlot"></div>
+
+    <main class="page-body">
+      <div class="row g-3 mb-4">
+        <div class="col-md-4">
+          <div class="card-surface p-4 d-flex align-items-center gap-3">
+            <div class="progress-ring" id="completionRing">
+              <svg width="64" height="64" viewBox="0 0 64 64">
+                <circle class="ring-bg" cx="32" cy="32" r="27"></circle>
+                <circle class="ring-fill" cx="32" cy="32" r="27" id="ringFillCircle"></circle>
+              </svg>
+              <div class="progress-ring-label" id="completionLabel">—</div>
+            </div>
+            <div>
+              <div class="fw-semibold">Profile Completion</div>
+              <a href="profile.html" class="small">Complete your profile <i class="bi bi-arrow-right"></i></a>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="stat-tile">
+            <div>
+              <div class="stat-tile-label">Upcoming Events</div>
+              <div class="stat-tile-value" id="upcomingEventsCount">—</div>
+            </div>
+            <div class="stat-tile-icon"><i class="bi bi-calendar-event"></i></div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="stat-tile">
+            <div>
+              <div class="stat-tile-label">My Registrations</div>
+              <div class="stat-tile-value" id="myRegistrationsCount">—</div>
+            </div>
+            <div class="stat-tile-icon"><i class="bi bi-ticket-perforated"></i></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-lg-7">
+          <div class="card-surface p-4 mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h3 class="display-font fs-5 mb-0">Upcoming Events</h3>
+              <a href="events.html" class="small">View all</a>
+            </div>
+            <div id="upcomingEventsList"><div class="skeleton" style="height:60px;"></div></div>
+          </div>
+
+          <div class="card-surface p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h3 class="display-font fs-5 mb-0">Announcements</h3>
+              <a href="announcements.html" class="small">View all</a>
+            </div>
+            <div id="announcementsList"><div class="skeleton" style="height:60px;"></div></div>
+          </div>
+        </div>
+
+        <div class="col-lg-5">
+          <div class="card-surface p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h3 class="display-font fs-5 mb-0">Alumni You Might Know</h3>
+              <a href="network.html" class="small">View all</a>
+            </div>
+            <div id="alumniSuggestionsList"><div class="skeleton" style="height:60px;"></div></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="../../js/api.js"></script>
+<script src="../../js/ui.js"></script>
+<script src="../../js/layout.js"></script>
+<script>
+  const user = Auth.guard('STUDENT');
+  if (user) {
+    renderAppShell('dashboard', 'Dashboard');
+    loadProfileCompletion();
+    loadUpcomingEvents();
+    loadMyRegistrations();
+    loadAnnouncements();
+    loadAlumniSuggestions();
+  }
+
+  async function loadProfileCompletion() {
+    try {
+      const res = await Api.get('/student/profile');
+      const pct = res.data.profileCompletionPct || 0;
+      const circumference = 2 * Math.PI * 27;
+      const offset = circumference - (pct / 100) * circumference;
+      const circle = document.getElementById('ringFillCircle');
+      circle.style.strokeDasharray = circumference;
+      circle.style.strokeDashoffset = offset;
+      document.getElementById('completionLabel').textContent = pct + '%';
+    } catch (err) {
+      document.getElementById('completionLabel').textContent = '—';
+    }
+  }
+
+  async function loadUpcomingEvents() {
+    const list = document.getElementById('upcomingEventsList');
+    try {
+      const res = await Api.get('/events/upcoming?page=0&size=4');
+      document.getElementById('upcomingEventsCount').textContent = res.data.totalElements;
+      if (res.data.content.length === 0) {
+        renderEmptyState(list, { icon: 'bi-calendar', title: 'No upcoming events' });
+        return;
+      }
+      list.innerHTML = res.data.content.map(ev => `
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+          <div>
+            <div class="fw-medium small">${escapeHtml(ev.title)}</div>
+            <div class="text-secondary" style="font-size:0.78rem;">${formatDateTime(ev.startDatetime)}</div>
+          </div>
+          <span class="status-pill ${statusPillClass(ev.eventType)}">${escapeHtml(ev.eventType)}</span>
+        </div>
+      `).join('');
+    } catch {
+      renderEmptyState(list, { icon: 'bi-exclamation-triangle', title: 'Could not load events' });
+    }
+  }
+
+  async function loadMyRegistrations() {
+    try {
+      const res = await Api.get('/events/my-registrations?page=0&size=1');
+      document.getElementById('myRegistrationsCount').textContent = res.data.totalElements;
+    } catch {
+      document.getElementById('myRegistrationsCount').textContent = '0';
+    }
+  }
+
+  async function loadAnnouncements() {
+    const list = document.getElementById('announcementsList');
+    try {
+      const res = await Api.get('/announcements?page=0&size=3');
+      if (res.data.content.length === 0) {
+        renderEmptyState(list, { icon: 'bi-megaphone', title: 'No announcements yet' });
+        return;
+      }
+      list.innerHTML = res.data.content.map(a => `
+        <div class="py-2 border-bottom">
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="status-pill ${a.priority === 'URGENT' || a.priority === 'HIGH' ? 'pill-warning' : 'pill-neutral'}">${escapeHtml(a.priority)}</span>
+            <div class="fw-medium small">${escapeHtml(a.title)}</div>
+          </div>
+          <div class="text-secondary small">${escapeHtml(a.content.slice(0, 110))}${a.content.length > 110 ? '…' : ''}</div>
+        </div>
+      `).join('');
+    } catch {
+      renderEmptyState(list, { icon: 'bi-exclamation-triangle', title: 'Could not load announcements' });
+    }
+  }
+
+  async function loadAlumniSuggestions() {
+    const list = document.getElementById('alumniSuggestionsList');
+    try {
+      const res = await Api.get('/directory/alumni?page=0&size=4');
+      if (res.data.content.length === 0) {
+        renderEmptyState(list, { icon: 'bi-people', title: 'No alumni profiles yet' });
+        return;
+      }
+      list.innerHTML = res.data.content.map(a => `
+        <div class="d-flex align-items-center gap-2 py-2 border-bottom">
+          <div class="seal-ring" style="width:36px;height:36px;font-size:0.8rem;background:var(--color-ink);color:#fff;">
+            ${escapeHtml((a.firstName||'?')[0])}${escapeHtml((a.lastName||'')[0]||'')}
+          </div>
+          <div class="flex-grow-1">
+            <div class="fw-medium small">${escapeHtml(a.firstName)} ${escapeHtml(a.lastName)}</div>
+            <div class="text-secondary" style="font-size:0.78rem;">${escapeHtml(a.jobTitle || a.department || '')}${a.currentCompany ? ' · ' + escapeHtml(a.currentCompany) : ''}</div>
+          </div>
+          ${a.isMentor ? '<span class="status-pill pill-success" style="font-size:0.65rem;">MENTOR</span>' : ''}
+        </div>
+      `).join('');
+    } catch {
+      renderEmptyState(list, { icon: 'bi-exclamation-triangle', title: 'Could not load suggestions' });
+    }
+  }
+</script>
+</body>
+</html>

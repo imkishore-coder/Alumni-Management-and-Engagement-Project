@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reports — Alumni Connect</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<link href="../../css/design-system.css" rel="stylesheet">
+</head>
+<body>
+
+<div class="app-shell">
+  <div id="shellSidebarSlot"></div>
+  <div class="main-content">
+    <div id="shellTopbarSlot"></div>
+
+    <main class="page-body">
+      <h2 class="display-font fs-4 mb-4">Download Reports</h2>
+
+      <div class="row g-3">
+        <div class="col-md-6">
+          <div class="card-surface p-4 h-100">
+            <div class="stat-tile-icon mb-3"><i class="bi bi-mortarboard"></i></div>
+            <h3 class="display-font fs-6">Student Directory</h3>
+            <p class="text-secondary small">Full list of registered students with department, year, and roll number.</p>
+            <button class="btn btn-brand btn-sm" onclick="download('/admin/reports/students', 'student-report.pdf', this)">
+              <i class="bi bi-download me-1"></i> Download PDF
+            </button>
+          </div>
+        </div>
+
+        <div class="col-md-6">
+          <div class="card-surface p-4 h-100">
+            <div class="stat-tile-icon mb-3"><i class="bi bi-people"></i></div>
+            <h3 class="display-font fs-6">Alumni Directory</h3>
+            <p class="text-secondary small">Full list of registered alumni with department, graduation year, and company.</p>
+            <button class="btn btn-brand btn-sm" onclick="download('/admin/reports/alumni', 'alumni-report.pdf', this)">
+              <i class="bi bi-download me-1"></i> Download PDF
+            </button>
+          </div>
+        </div>
+
+        <div class="col-md-6">
+          <div class="card-surface p-4 h-100">
+            <div class="stat-tile-icon mb-3"><i class="bi bi-calendar-event"></i></div>
+            <h3 class="display-font fs-6">Event Attendance</h3>
+            <p class="text-secondary small">Registration and attendance status for a specific event.</p>
+            <div class="d-flex gap-2">
+              <select class="form-select form-select-sm" id="eventSelect"><option value="">Loading events...</option></select>
+              <button class="btn btn-brand btn-sm flex-shrink-0" onclick="downloadEventReport(this)">
+                <i class="bi bi-download"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-6">
+          <div class="card-surface p-4 h-100">
+            <div class="stat-tile-icon mb-3"><i class="bi bi-briefcase"></i></div>
+            <h3 class="display-font fs-6">Job Applications</h3>
+            <p class="text-secondary small">All applicants and their status for a specific job posting.</p>
+            <div class="d-flex gap-2">
+              <select class="form-select form-select-sm" id="jobSelect"><option value="">Loading jobs...</option></select>
+              <button class="btn btn-brand btn-sm flex-shrink-0" onclick="downloadJobReport(this)">
+                <i class="bi bi-download"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-6">
+          <div class="card-surface p-4 h-100">
+            <div class="stat-tile-icon mb-3"><i class="bi bi-heart"></i></div>
+            <h3 class="display-font fs-6">Donation Summary</h3>
+            <p class="text-secondary small">All recorded donations with donor, amount, and purpose.</p>
+            <button class="btn btn-brand btn-sm" onclick="download('/admin/reports/donations', 'donation-summary-report.pdf', this)">
+              <i class="bi bi-download me-1"></i> Download PDF
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="../../js/api.js"></script>
+<script src="../../js/ui.js"></script>
+<script src="../../js/layout.js"></script>
+<script>
+  const user = Auth.guard('ADMIN');
+  if (user) {
+    renderAppShell('reports', 'Reports');
+    loadEventOptions();
+    loadJobOptions();
+  }
+
+  async function loadEventOptions() {
+    const select = document.getElementById('eventSelect');
+    try {
+      const res = await Api.get('/events?page=0&size=50');
+      const events = res.data.content;
+      select.innerHTML = events.length
+        ? events.map(e => `<option value="${e.eventId}">${escapeHtml(e.title)}</option>`).join('')
+        : '<option value="">No events available</option>';
+    } catch {
+      select.innerHTML = '<option value="">Could not load events</option>';
+    }
+  }
+
+  async function loadJobOptions() {
+    const select = document.getElementById('jobSelect');
+    try {
+      const res = await Api.get('/jobs?page=0&size=50');
+      const jobs = res.data.content;
+      select.innerHTML = jobs.length
+        ? jobs.map(j => `<option value="${j.jobId}">${escapeHtml(j.title)} @ ${escapeHtml(j.companyName)}</option>`).join('')
+        : '<option value="">No jobs available</option>';
+    } catch {
+      select.innerHTML = '<option value="">Could not load jobs</option>';
+    }
+  }
+
+  async function download(path, filename, btnEl) {
+    setButtonLoading(btnEl, true, 'Preparing...');
+    try {
+      await downloadFile(path, filename);
+    } catch (err) {
+      showApiError(err, 'Could not generate report.');
+    } finally {
+      setButtonLoading(btnEl, false);
+    }
+  }
+
+  async function downloadEventReport(btnEl) {
+    const eventId = document.getElementById('eventSelect').value;
+    if (!eventId) { showToast('Please select an event first.', 'error'); return; }
+    await download(`/admin/reports/events/${eventId}/attendance`, `event-${eventId}-attendance-report.pdf`, btnEl);
+  }
+
+  async function downloadJobReport(btnEl) {
+    const jobId = document.getElementById('jobSelect').value;
+    if (!jobId) { showToast('Please select a job first.', 'error'); return; }
+    await download(`/admin/reports/jobs/${jobId}/applications`, `job-${jobId}-applications-report.pdf`, btnEl);
+  }
+</script>
+</body>
+</html>

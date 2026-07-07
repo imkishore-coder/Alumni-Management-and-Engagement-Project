@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jobs — Alumni Connect</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<link href="../../css/design-system.css" rel="stylesheet">
+</head>
+<body>
+
+<div class="app-shell">
+  <div id="shellSidebarSlot"></div>
+  <div class="main-content">
+    <div id="shellTopbarSlot"></div>
+
+    <main class="page-body">
+      <ul class="nav nav-pills mb-4" id="jobTabs">
+        <li class="nav-item"><button class="nav-link active" data-tab="all">Browse Jobs</button></li>
+        <li class="nav-item"><button class="nav-link" data-tab="mine">My Applications</button></li>
+      </ul>
+
+      <div class="d-flex flex-wrap gap-2 mb-3" id="searchRow">
+        <input type="search" class="form-control" id="searchInput" placeholder="Search by title or company..." style="max-width:320px;">
+        <select class="form-select" id="typeFilter" style="max-width:160px;">
+          <option value="">All types</option>
+          <option value="FULL_TIME">Full-time</option>
+          <option value="PART_TIME">Part-time</option>
+          <option value="INTERNSHIP">Internship</option>
+          <option value="CONTRACT">Contract</option>
+          <option value="REMOTE">Remote</option>
+        </select>
+      </div>
+
+      <div class="row g-3" id="jobsGrid">
+        <div class="col-12"><div class="skeleton" style="height:120px;"></div></div>
+      </div>
+
+      <nav class="d-flex justify-content-between align-items-center mt-3">
+        <div class="text-secondary small" id="resultsSummary"></div>
+        <ul class="pagination mb-0" id="paginationControls"></ul>
+      </nav>
+    </main>
+  </div>
+</div>
+
+<!-- Job Details / Apply Modal -->
+<div class="modal fade" id="jobDetailsModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title display-font" id="jobDetailsTitle">Job Details</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="jobDetailsBody"></div>
+      <div class="modal-footer" id="jobDetailsFooter"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Apply Form Modal -->
+<div class="modal fade" id="applyModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form id="applyForm">
+        <div class="modal-header">
+          <h5 class="modal-title display-font">Apply for this role</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="applyJobId">
+          <div class="mb-3">
+            <label class="form-label fw-medium">Resume URL <span class="text-secondary">(optional — link to your hosted resume)</span></label>
+            <input type="url" class="form-control" name="resumeUrl" placeholder="https://...">
+          </div>
+          <div class="mb-1">
+            <label class="form-label fw-medium">Cover letter <span class="text-secondary">(optional)</span></label>
+            <textarea class="form-control" name="coverLetter" rows="4" maxlength="3000" placeholder="Tell them why you're a great fit..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-brand" id="submitApplicationBtn">Submit Application</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../../js/api.js"></script>
+<script src="../../js/ui.js"></script>
+<script src="../../js/layout.js"></script>
+<script>
+  const user = Auth.guard('STUDENT');
+  if (user) {
+    renderAppShell('jobs', 'Jobs');
+    init();
+  }
+
+  let currentTab = 'all';
+  let currentPage = 0;
+  const pageSize = 9;
+  let searchDebounce = null;
+  let jobDataCache = {};
+  let jobDetailsModal, applyModal;
+
+  function init() {
+    jobDetailsModal = new bootstrap.Modal(document.getElementById('jobDetailsModal'));
+    applyModal = new bootstrap.Modal(document.getElementById('applyModal'));
+
+    loadJobs();
+
+    document.getElementById('searchInput').addEventListener('input', () => {
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => { currentPage = 0; loadJobs(); }, 350);
+    });
+    document.getElementById('typeFilter').addEventListener('change', () => { currentPage = 0; loadJobs(); });
+    document.querySelectorAll('#jobTabs .nav-link').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#jobTabs .nav-link').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentTab = btn.dataset.tab;
+        currentPage = 0;
+        document.getElementById('searchRow').classList.toggle('d-none', currentTab === 'mine');
+        loadJobs();
+      });
+    });
+    document.getElementById('applyForm').addEventListener('submit', submitApplication);
+  }
+
+  async function loadJobs() {
+    const grid = document.getElementById('jobsGrid');
+    grid.innerHTML = `<div class="col-12"><div class="skeleton" style="height:120px;"></div></div>`;
+
+    try {
+      let res;
+      if (currentTab === 'mine') {
+        res = await Api.get(`/student/jobs/my-applications?page=${currentPage}&size=${pageSize}`);
+        renderMyApplicationsGrid(res.data);
+      } else {
+        const keyword = document.getElementById('searchInput').value.trim();
+        const jobType = document.getElementById('typeFilter').value;
+        const params = new URLSearchParams({ page: currentPage, size: pageSize, status: 'OPEN' });
+        if (keyword) params.set('keyword', keyword);
+        if (jobType) params.set('jobType', jobType);
+        res = await Api.get(`/jobs?${params.toString()}`);
+        renderJobsGrid(res.data);
+      }
+      renderPagination(res.data);
+    } catch (err) {
+      showApiError(err, 'Could not load jobs.');
+      renderEmptyState(grid, { icon: 'bi-exclamation-triangle', title: 'Could not load jobs' });
+    }
+  }
+
+  function renderJobsGrid(paged) {
+    const grid = document.getElementById('jobsGrid');
+    jobDataCache = {};
+    if (!paged.content || paged.content.length === 0) {
+      grid.innerHTML = '';
+      renderEmptyState(grid, { icon: 'bi-briefcase', title: 'No open positions right now' });
+      return;
+    }
+    paged.content.forEach(j => { jobDataCache[j.jobId] = j; });
+
+    grid.innerHTML = paged.content.map(j => {
+      const applied = !!j.myApplicationStatus;
+      return `
+      <div class="col-md-6 col-lg-4">
+        <div class="card-surface p-3 h-100 d-flex flex-column">
+          <span class="status-pill pill-neutral align-self-start mb-2">${escapeHtml(j.jobType)}</span>
+          <h3 class="display-font fs-6 mb-1">${escapeHtml(j.title)}</h3>
+          <div class="text-secondary small mb-2">${escapeHtml(j.companyName)}${j.location ? ' · ' + escapeHtml(j.location) : ''}</div>
+          <p class="small text-secondary mb-3" style="flex-grow:1;">${escapeHtml((j.description || '').slice(0, 90))}${(j.description||'').length > 90 ? '…' : ''}</p>
+          ${applied ? `<span class="status-pill ${statusPillClass(j.myApplicationStatus)} mb-2 align-self-start">${escapeHtml(j.myApplicationStatus)}</span>` : ''}
+          <div class="mt-auto d-flex gap-2">
+            <button class="btn btn-sm btn-outline-secondary flex-fill" onclick="viewJobDetails(${j.jobId})">View Details</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function renderMyApplicationsGrid(paged) {
+    const grid = document.getElementById('jobsGrid');
+    if (!paged.content || paged.content.length === 0) {
+      grid.innerHTML = '';
+      renderEmptyState(grid, { icon: 'bi-send', title: "You haven't applied to any jobs yet" });
+      return;
+    }
+    grid.innerHTML = paged.content.map(app => `
+      <div class="col-md-6 col-lg-4">
+        <div class="card-surface p-3 h-100 d-flex flex-column">
+          <span class="status-pill ${statusPillClass(app.status)} align-self-start mb-2">${escapeHtml(app.status)}</span>
+          <h3 class="display-font fs-6 mb-1">${escapeHtml(app.jobTitle)}</h3>
+          <div class="text-secondary small mb-2">${escapeHtml(app.companyName)}</div>
+          <div class="text-secondary small mt-auto"><i class="bi bi-clock me-1"></i>Applied ${formatDateTime(app.appliedAt)}</div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function renderPagination(paged) {
+    document.getElementById('resultsSummary').textContent =
+      `Showing ${paged.content.length} of ${paged.totalElements}`;
+    const ul = document.getElementById('paginationControls');
+    ul.innerHTML = '';
+    for (let i = 0; i < paged.totalPages; i++) {
+      const li = document.createElement('li');
+      li.className = `page-item ${i === paged.pageNumber ? 'active' : ''}`;
+      li.innerHTML = `<button class="page-link">${i + 1}</button>`;
+      li.querySelector('button').addEventListener('click', () => { currentPage = i; loadJobs(); });
+      ul.appendChild(li);
+    }
+  }
+
+  function viewJobDetails(jobId) {
+    const j = jobDataCache[jobId];
+    if (!j) return;
+    document.getElementById('jobDetailsTitle').textContent = j.title;
+    document.getElementById('jobDetailsBody').innerHTML = `
+      <div class="mb-3">
+        <span class="status-pill pill-neutral">${escapeHtml(j.jobType)}</span>
+        <span class="text-secondary small ms-2">${escapeHtml(j.companyName)}${j.location ? ' · ' + escapeHtml(j.location) : ''}</span>
+      </div>
+      <p style="white-space:pre-wrap;">${escapeHtml(j.description)}</p>
+      ${j.requirements ? `<h6 class="fw-semibold mt-3">Requirements</h6><p style="white-space:pre-wrap;">${escapeHtml(j.requirements)}</p>` : ''}
+      <dl class="row small mt-3">
+        ${j.salaryRange ? `<dt class="col-4 text-secondary">Salary</dt><dd class="col-8">${escapeHtml(j.salaryRange)}</dd>` : ''}
+        ${j.minExperience != null ? `<dt class="col-4 text-secondary">Min. Experience</dt><dd class="col-8">${j.minExperience} yrs</dd>` : ''}
+        ${j.applicationDeadline ? `<dt class="col-4 text-secondary">Deadline</dt><dd class="col-8">${formatDate(j.applicationDeadline)}</dd>` : ''}
+      </dl>
+    `;
+
+    const footer = document.getElementById('jobDetailsFooter');
+    if (j.myApplicationStatus) {
+      footer.innerHTML = `<span class="status-pill ${statusPillClass(j.myApplicationStatus)}">Application status: ${escapeHtml(j.myApplicationStatus)}</span>`;
+    } else {
+      footer.innerHTML = `<button class="btn btn-brand" onclick="openApplyForm(${jobId})">Apply Now</button>`;
+    }
+    jobDetailsModal.show();
+  }
+
+  function openApplyForm(jobId) {
+    jobDetailsModal.hide();
+    document.getElementById('applyJobId').value = jobId;
+    document.getElementById('applyForm').reset();
+    applyModal.show();
+  }
+
+  async function submitApplication(e) {
+    e.preventDefault();
+    const form = e.target;
+    const btn = document.getElementById('submitApplicationBtn');
+    const jobId = document.getElementById('applyJobId').value;
+
+    try {
+      setButtonLoading(btn, true, 'Submitting...');
+      await Api.post(`/student/jobs/${jobId}/apply`, {
+        resumeUrl: form.resumeUrl.value.trim() || null,
+        coverLetter: form.coverLetter.value.trim() || null,
+      });
+      showToast('Application submitted successfully!', 'success');
+      applyModal.hide();
+      loadJobs();
+    } catch (err) {
+      showApiError(err, 'Could not submit your application.');
+    } finally {
+      setButtonLoading(btn, false);
+    }
+  }
+</script>
+</body>
+</html>

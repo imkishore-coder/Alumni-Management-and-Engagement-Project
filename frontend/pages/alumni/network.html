@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alumni Network — Alumni Connect</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<link href="../../css/design-system.css" rel="stylesheet">
+</head>
+<body>
+
+<div class="app-shell">
+  <div id="shellSidebarSlot"></div>
+  <div class="main-content">
+    <div id="shellTopbarSlot"></div>
+
+    <main class="page-body">
+      <ul class="nav nav-pills mb-4" id="networkTabs">
+        <li class="nav-item"><button class="nav-link active" data-tab="discover">Discover Alumni</button></li>
+        <li class="nav-item"><button class="nav-link" data-tab="pending">Pending Requests</button></li>
+        <li class="nav-item"><button class="nav-link" data-tab="connections">My Connections</button></li>
+      </ul>
+
+      <div class="d-flex flex-wrap gap-2 mb-3" id="searchRow">
+        <input type="search" class="form-control" id="searchInput" placeholder="Search by name or company..." style="max-width:320px;">
+        <input class="form-control" id="departmentInput" placeholder="Department" style="max-width:200px;">
+      </div>
+
+      <div class="row g-3" id="contentGrid">
+        <div class="col-12"><div class="skeleton" style="height:120px;"></div></div>
+      </div>
+
+      <nav class="d-flex justify-content-between align-items-center mt-3" id="paginationNav">
+        <div class="text-secondary small" id="resultsSummary"></div>
+        <ul class="pagination mb-0" id="paginationControls"></ul>
+      </nav>
+    </main>
+  </div>
+</div>
+
+<!-- Profile / Connect Modal -->
+<div class="modal fade" id="profileModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title display-font">Alumni Profile</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="profileModalBody"></div>
+      <div class="modal-footer" id="profileModalFooter"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../../js/api.js"></script>
+<script src="../../js/ui.js"></script>
+<script src="../../js/layout.js"></script>
+<script>
+  const user = Auth.guard('ALUMNI');
+  if (user) {
+    renderAppShell('network', 'Alumni Network');
+    init();
+  }
+
+  let currentTab = 'discover';
+  let currentPage = 0;
+  const pageSize = 9;
+  let searchDebounce = null;
+  let alumniDataCache = {};
+  let profileModal;
+
+  function init() {
+    profileModal = new bootstrap.Modal(document.getElementById('profileModal'));
+    loadContent();
+
+    document.getElementById('searchInput').addEventListener('input', () => {
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => { currentPage = 0; loadContent(); }, 350);
+    });
+    document.getElementById('departmentInput').addEventListener('input', () => {
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => { currentPage = 0; loadContent(); }, 350);
+    });
+
+    document.querySelectorAll('#networkTabs .nav-link').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#networkTabs .nav-link').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentTab = btn.dataset.tab;
+        currentPage = 0;
+        document.getElementById('searchRow').classList.toggle('d-none', currentTab !== 'discover');
+        loadContent();
+      });
+    });
+  }
+
+  async function loadContent() {
+    if (currentTab === 'discover') await loadDiscover();
+    else if (currentTab === 'pending') await loadPending();
+    else await loadConnections();
+  }
+
+  async function loadDiscover() {
+    const grid = document.getElementById('contentGrid');
+    grid.innerHTML = `<div class="col-12"><div class="skeleton" style="height:120px;"></div></div>`;
+    document.getElementById('paginationNav').classList.remove('d-none');
+
+    const keyword = document.getElementById('searchInput').value.trim();
+    const department = document.getElementById('departmentInput').value.trim();
+    const params = new URLSearchParams({ page: currentPage, size: pageSize });
+    if (keyword) params.set('keyword', keyword);
+    if (department) params.set('department', department);
+
+    try {
+      const res = await Api.get(`/directory/alumni?${params.toString()}`);
+      alumniDataCache = {};
+      if (res.data.content.length === 0) {
+        grid.innerHTML = '';
+        renderEmptyState(grid, { icon: 'bi-people', title: 'No alumni found' });
+      } else {
+        res.data.content.forEach(a => { alumniDataCache[a.alumniId] = a; });
+        grid.innerHTML = res.data.content.map(a => `
+          <div class="col-md-6 col-lg-4">
+            <div class="card-surface p-3 h-100 d-flex flex-column">
+              <div class="d-flex align-items-center gap-2 mb-2">
+                <div class="seal-ring" style="width:40px;height:40px;font-size:0.85rem;background:var(--color-ink);color:#fff;">
+                  ${escapeHtml((a.firstName||'?')[0])}${escapeHtml((a.lastName||'')[0]||'')}
+                </div>
+                <div>
+                  <div class="fw-medium small">${escapeHtml(a.firstName)} ${escapeHtml(a.lastName)}</div>
+                  <div class="text-secondary" style="font-size:0.78rem;">${escapeHtml(a.jobTitle || a.department || '')}</div>
+                </div>
+              </div>
+              <div class="text-secondary small mb-3">${escapeHtml(a.currentCompany || '')}</div>
+              <button class="btn btn-sm btn-outline-secondary mt-auto" onclick="viewProfile(${a.alumniId})">View Profile</button>
+            </div>
+          </div>
+        `).join('');
+      }
+      renderPagination(res.data, loadDiscover);
+    } catch (err) {
+      showApiError(err, 'Could not load alumni directory.');
+    }
+  }
+
+  async function loadPending() {
+    const grid = document.getElementById('contentGrid');
+    grid.innerHTML = `<div class="col-12"><div class="skeleton" style="height:80px;"></div></div>`;
+    document.getElementById('paginationNav').classList.add('d-none');
+
+    try {
+      const res = await Api.get('/connections/pending?page=0&size=20');
+      if (res.data.content.length === 0) {
+        grid.innerHTML = '';
+        renderEmptyState(grid, { icon: 'bi-inbox', title: 'No pending requests' });
+        return;
+      }
+      grid.innerHTML = res.data.content.map(c => `
+        <div class="col-12">
+          <div class="card-surface p-3 d-flex justify-content-between align-items-center">
+            <div>
+              <div class="fw-medium small">${escapeHtml(c.requesterName)} <span class="status-pill pill-neutral ms-1">${escapeHtml(c.requesterRole)}</span></div>
+              ${c.message ? `<div class="text-secondary small mt-1">"${escapeHtml(c.message)}"</div>` : ''}
+            </div>
+            <div class="d-flex gap-2">
+              <button class="btn btn-sm btn-amber" onclick="respondToRequest(${c.connectionId}, true)">Accept</button>
+              <button class="btn btn-sm btn-outline-secondary" onclick="respondToRequest(${c.connectionId}, false)">Decline</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    } catch (err) {
+      showApiError(err, 'Could not load pending requests.');
+    }
+  }
+
+  async function loadConnections() {
+    const grid = document.getElementById('contentGrid');
+    grid.innerHTML = `<div class="col-12"><div class="skeleton" style="height:80px;"></div></div>`;
+    document.getElementById('paginationNav').classList.add('d-none');
+
+    try {
+      const res = await Api.get('/connections/my-connections?page=0&size=30');
+      if (res.data.content.length === 0) {
+        grid.innerHTML = '';
+        renderEmptyState(grid, { icon: 'bi-people', title: 'No connections yet' });
+        return;
+      }
+      const myUserId = user.userId;
+      grid.innerHTML = res.data.content.map(c => {
+        const isMeRequester = c.requesterUserId === myUserId;
+        const otherName = isMeRequester ? c.receiverName : c.requesterName;
+        const otherRole = isMeRequester ? c.receiverRole : c.requesterRole;
+        return `
+        <div class="col-md-6 col-lg-4">
+          <div class="card-surface p-3 d-flex align-items-center gap-2">
+            <div class="seal-ring" style="width:36px;height:36px;font-size:0.75rem;background:var(--color-ink);color:#fff;">
+              ${escapeHtml((otherName||'?')[0])}
+            </div>
+            <div>
+              <div class="fw-medium small">${escapeHtml(otherName)}</div>
+              <span class="status-pill pill-neutral" style="font-size:0.65rem;">${escapeHtml(otherRole)}</span>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    } catch (err) {
+      showApiError(err, 'Could not load your connections.');
+    }
+  }
+
+  function renderPagination(paged, reloadFn) {
+    document.getElementById('resultsSummary').textContent =
+      `Showing ${paged.content.length} of ${paged.totalElements}`;
+    const ul = document.getElementById('paginationControls');
+    ul.innerHTML = '';
+    for (let i = 0; i < paged.totalPages; i++) {
+      const li = document.createElement('li');
+      li.className = `page-item ${i === paged.pageNumber ? 'active' : ''}`;
+      li.innerHTML = `<button class="page-link">${i + 1}</button>`;
+      li.querySelector('button').addEventListener('click', () => { currentPage = i; reloadFn(); });
+      ul.appendChild(li);
+    }
+  }
+
+  function viewProfile(alumniId) {
+    const a = alumniDataCache[alumniId];
+    if (!a) return;
+    document.getElementById('profileModalBody').innerHTML = `
+      <div class="text-center mb-3">
+        <div class="seal-ring mx-auto mb-2" style="width:64px;height:64px;font-size:1.3rem;background:var(--color-ink);color:#fff;">
+          ${escapeHtml((a.firstName||'?')[0])}${escapeHtml((a.lastName||'')[0]||'')}
+        </div>
+        <h4 class="display-font mb-0">${escapeHtml(a.firstName)} ${escapeHtml(a.lastName)}</h4>
+        <div class="text-secondary small">${escapeHtml(a.jobTitle || '')}${a.currentCompany ? ' at ' + escapeHtml(a.currentCompany) : ''}</div>
+      </div>
+      <dl class="row small mb-0">
+        <dt class="col-5 text-secondary">Department</dt><dd class="col-7">${escapeHtml(a.department || '—')}</dd>
+        <dt class="col-5 text-secondary">Graduated</dt><dd class="col-7">${a.graduationYear || '—'}</dd>
+        <dt class="col-5 text-secondary">Industry</dt><dd class="col-7">${escapeHtml(a.industry || '—')}</dd>
+        <dt class="col-5 text-secondary">Skills</dt><dd class="col-7">${escapeHtml(a.skills || '—')}</dd>
+        <dt class="col-5 text-secondary">Bio</dt><dd class="col-7">${escapeHtml(a.bio || '—')}</dd>
+      </dl>
+    `;
+    document.getElementById('profileModalFooter').innerHTML =
+      `<button class="btn btn-brand" onclick="sendConnectionRequest(${a.userId})">Send Connection Request</button>`;
+    profileModal.show();
+  }
+
+  async function sendConnectionRequest(receiverUserId) {
+    try {
+      await Api.post('/connections', { receiverUserId, message: null });
+      showToast('Connection request sent!', 'success');
+      profileModal.hide();
+    } catch (err) {
+      showApiError(err, 'Could not send connection request.');
+    }
+  }
+
+  async function respondToRequest(connectionId, accept) {
+    try {
+      await Api.patch(`/connections/${connectionId}/respond?accept=${accept}`);
+      showToast(accept ? 'Connection accepted' : 'Request declined', 'success');
+      loadPending();
+    } catch (err) {
+      showApiError(err, 'Could not respond to this request.');
+    }
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mentorship — Alumni Connect</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<link href="../../css/design-system.css" rel="stylesheet">
+</head>
+<body>
+
+<div class="app-shell">
+  <div id="shellSidebarSlot"></div>
+  <div class="main-content">
+    <div id="shellTopbarSlot"></div>
+
+    <main class="page-body">
+      <h2 class="display-font fs-4 mb-4">My Mentees</h2>
+      <div class="row g-3" id="mentorshipsGrid">
+        <div class="col-12"><div class="skeleton" style="height:120px;"></div></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Q&A Modal -->
+<div class="modal fade" id="qaModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title display-font">Questions from <span id="qaStudentName"></span></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="qaList"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../../js/api.js"></script>
+<script src="../../js/ui.js"></script>
+<script src="../../js/layout.js"></script>
+<script>
+  const user = Auth.guard('ALUMNI');
+  if (user) {
+    renderAppShell('mentorship', 'Mentorship');
+    init();
+  }
+
+  let qaModal;
+  let mentorshipDataCache = {};
+
+  function init() {
+    qaModal = new bootstrap.Modal(document.getElementById('qaModal'));
+    loadMentorships();
+  }
+
+  async function loadMentorships() {
+    const grid = document.getElementById('mentorshipsGrid');
+    grid.innerHTML = `<div class="col-12"><div class="skeleton" style="height:120px;"></div></div>`;
+    try {
+      const res = await Api.get('/mentorship/as-mentor?page=0&size=30');
+      mentorshipDataCache = {};
+      if (res.data.content.length === 0) {
+        grid.innerHTML = '';
+        renderEmptyState(grid, { icon: 'bi-compass', title: 'No mentorship requests yet' });
+        return;
+      }
+      res.data.content.forEach(m => { mentorshipDataCache[m.mentorshipId] = m; });
+      grid.innerHTML = res.data.content.map(m => `
+        <div class="col-md-6 col-lg-4">
+          <div class="card-surface p-3 h-100 d-flex flex-column">
+            <span class="status-pill ${statusPillClass(m.status)} align-self-start mb-2">${escapeHtml(m.status)}</span>
+            <h3 class="display-font fs-6 mb-1">${escapeHtml(m.topic)}</h3>
+            <div class="text-secondary small mb-2">${escapeHtml(m.studentName)}</div>
+            ${m.requestMessage ? `<p class="small text-secondary mb-3" style="flex-grow:1;">"${escapeHtml(m.requestMessage)}"</p>` : '<div style="flex-grow:1;"></div>'}
+            <div class="mt-auto d-flex gap-2">
+              ${m.status === 'REQUESTED' ? `
+                <button class="btn btn-sm btn-amber flex-fill" onclick="respond(${m.mentorshipId}, true)">Accept</button>
+                <button class="btn btn-sm btn-outline-secondary flex-fill" onclick="respond(${m.mentorshipId}, false)">Decline</button>
+              ` : m.status === 'ACTIVE' ? `
+                <button class="btn btn-sm btn-outline-secondary flex-fill" onclick="openQA(${m.mentorshipId})">View Questions</button>
+                <button class="btn btn-sm btn-outline-secondary" onclick="markComplete(${m.mentorshipId})" title="Mark complete"><i class="bi bi-check2"></i></button>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      `).join('');
+    } catch (err) {
+      showApiError(err, 'Could not load your mentees.');
+      renderEmptyState(grid, { icon: 'bi-exclamation-triangle', title: 'Could not load mentees' });
+    }
+  }
+
+  async function respond(mentorshipId, accept) {
+    try {
+      await Api.patch(`/mentorship/${mentorshipId}/respond?accept=${accept}`);
+      showToast(accept ? 'Mentorship accepted' : 'Request declined', 'success');
+      loadMentorships();
+    } catch (err) {
+      showApiError(err, 'Could not respond to this request.');
+    }
+  }
+
+  async function markComplete(mentorshipId) {
+    if (!confirm('Mark this mentorship as completed?')) return;
+    try {
+      await Api.patch(`/mentorship/${mentorshipId}/complete`);
+      showToast('Mentorship marked as completed', 'success');
+      loadMentorships();
+    } catch (err) {
+      showApiError(err, 'Could not update this mentorship.');
+    }
+  }
+
+  async function openQA(mentorshipId) {
+    const m = mentorshipDataCache[mentorshipId];
+    document.getElementById('qaStudentName').textContent = m ? m.studentName : '';
+    const list = document.getElementById('qaList');
+    list.innerHTML = `<div class="skeleton" style="height:40px;"></div>`;
+    qaModal.show();
+
+    try {
+      const res = await Api.get(`/mentorship/${mentorshipId}/questions?page=0&size=50`);
+      if (res.data.content.length === 0) {
+        renderEmptyState(list, { icon: 'bi-chat-dots', title: 'No questions yet' });
+        return;
+      }
+      list.innerHTML = res.data.content.map(q => `
+        <div class="border-bottom py-2">
+          <div class="fw-medium small mb-1"><i class="bi bi-question-circle me-1"></i>${escapeHtml(q.questionText)}</div>
+          ${q.answerText
+            ? `<div class="small text-secondary">${escapeHtml(q.answerText)}</div>`
+            : `<form onsubmit="submitAnswer(event, ${q.questionId}, ${mentorshipId})" class="d-flex gap-2 mt-2">
+                 <input class="form-control form-control-sm" name="answerText" placeholder="Write an answer..." required>
+                 <button class="btn btn-sm btn-amber flex-shrink-0">Answer</button>
+               </form>`}
+        </div>
+      `).join('');
+    } catch (err) {
+      showApiError(err, 'Could not load questions.');
+    }
+  }
+
+  async function submitAnswer(e, questionId, mentorshipId) {
+    e.preventDefault();
+    const form = e.target;
+    try {
+      await Api.patch(`/mentorship/questions/${questionId}/answer`, { answerText: form.answerText.value.trim() });
+      showToast('Answer submitted', 'success');
+      openQA(mentorshipId);
+    } catch (err) {
+      showApiError(err, 'Could not submit your answer.');
+    }
+  }
+</script>
+</body>
+</html>

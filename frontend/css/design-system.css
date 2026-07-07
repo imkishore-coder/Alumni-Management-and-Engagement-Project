@@ -1,0 +1,609 @@
+/* ============================================================================
+   ALUMNI MANAGEMENT SYSTEM — DESIGN SYSTEM
+   Color: Deep ink navy + warm amber accent (institutional, not corporate-blue)
+   Type: Lora (display/serif) + Inter (body/UI)
+   Signature: the "seal ring" motif — a circular ring echoing a graduation
+   medallion, reused in the logo mark, avatar frames, and progress rings.
+   ============================================================================ */
+
+:root {
+  /* Color tokens */
+  --color-ink: #1b2a4a;          /* primary - deep navy */
+  --color-ink-light: #2c3e63;
+  --color-amber: #d98e3f;        /* accent - warm amber */
+  --color-amber-light: #f0b873;
+  --color-slate: #5c6b7a;        /* secondary text */
+  --color-bg: #f7f8fa;           /* page background */
+  --color-surface: #ffffff;
+  --color-border: #e3e7ec;
+  --color-success: #3a8c5c;
+  --color-danger: #c0392b;
+  --color-warning: #d9a23f;
+
+  /* Typography */
+  --font-display: 'Lora', Georgia, serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Spacing / radius */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --shadow-card: 0 1px 3px rgba(27, 42, 74, 0.06), 0 1px 2px rgba(27, 42, 74, 0.08);
+  --shadow-elevated: 0 8px 24px rgba(27, 42, 74, 0.12);
+
+  --sidebar-width: 264px;
+  --topbar-height: 68px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root.theme-auto {
+    --color-bg: #11182b;
+    --color-surface: #1a2338;
+    --color-border: #2a3550;
+    --color-slate: #9aa7bb;
+  }
+}
+
+:root.theme-dark {
+  --color-bg: #11182b;
+  --color-surface: #1a2338;
+  --color-border: #2a3550;
+  --color-slate: #9aa7bb;
+  --color-ink: #e8ecf4;
+  --color-ink-light: #c7d0e0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, .display-font {
+  font-family: var(--font-display);
+  color: var(--color-ink);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+a {
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+/* Respect reduced-motion preference throughout */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Signature motif: the seal ring — used on the logo mark and avatar frames
+   --------------------------------------------------------------------------- */
+.seal-ring {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 2px solid var(--color-amber);
+  box-shadow: 0 0 0 3px rgba(217, 142, 63, 0.15);
+}
+
+.seal-ring::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1px solid rgba(217, 142, 63, 0.35);
+}
+
+/* ---------------------------------------------------------------------------
+   Layout shell: sidebar + topbar
+   --------------------------------------------------------------------------- */
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: var(--sidebar-width);
+  background: var(--color-ink);
+  color: #d7deeb;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100vh;
+  z-index: 1030;
+  transition: transform 0.25s ease;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 22px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sidebar-brand .seal-ring {
+  width: 36px;
+  height: 36px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--color-amber-light);
+  background: rgba(255, 255, 255, 0.04);
+  flex-shrink: 0;
+}
+
+.sidebar-brand-text {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #fff;
+  line-height: 1.2;
+}
+
+.sidebar-brand-text small {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  color: var(--color-amber-light);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+.sidebar-nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 12px;
+}
+
+.sidebar-nav .nav-section-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.35);
+  padding: 16px 12px 6px;
+}
+
+.sidebar-nav .nav-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  color: #b9c3d6;
+  font-size: 0.92rem;
+  font-weight: 500;
+  margin-bottom: 2px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-nav .nav-link i {
+  width: 18px;
+  text-align: center;
+  font-size: 0.95rem;
+  opacity: 0.85;
+}
+
+.sidebar-nav .nav-link:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+.sidebar-nav .nav-link.active {
+  background: var(--color-amber);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.sidebar-nav .nav-link.active i {
+  opacity: 1;
+}
+
+.sidebar-footer {
+  padding: 16px 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.main-content {
+  margin-left: var(--sidebar-width);
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  height: var(--topbar-height);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 28px;
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+}
+
+.topbar-title {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.topbar-icon-btn {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  color: var(--color-slate);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.topbar-icon-btn:hover {
+  background: var(--color-border);
+}
+
+.notif-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  background: var(--color-amber);
+  color: var(--color-ink);
+  font-size: 0.62rem;
+  font-weight: 700;
+  min-width: 17px;
+  height: 17px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  border: 2px solid var(--color-surface);
+}
+
+.page-body {
+  padding: 28px;
+  flex: 1;
+}
+
+@media (max-width: 575px) {
+  .page-body {
+    padding: 16px;
+  }
+  .topbar {
+    padding: 0 16px;
+  }
+}
+
+/* Mobile sidebar toggle */
+.sidebar-toggle-btn {
+  display: none;
+}
+
+@media (max-width: 991px) {
+  .sidebar {
+    transform: translateX(-100%);
+  }
+  .sidebar.open {
+    transform: translateX(0);
+  }
+  .main-content {
+    margin-left: 0;
+  }
+  .sidebar-toggle-btn {
+    display: flex;
+  }
+  .sidebar-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 20, 35, 0.45);
+    z-index: 1025;
+  }
+  .sidebar-backdrop.show {
+    display: block;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Cards & stat tiles
+   --------------------------------------------------------------------------- */
+.card-surface {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.stat-tile {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 20px 22px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  box-shadow: var(--shadow-card);
+}
+
+.stat-tile-value {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+  margin: 4px 0;
+}
+
+.stat-tile-label {
+  font-size: 0.8rem;
+  color: var(--color-slate);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.stat-tile-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(217, 142, 63, 0.12);
+  color: var(--color-amber);
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+/* ---------------------------------------------------------------------------
+   Progress ring (profile completion) — extends the seal-ring signature
+   --------------------------------------------------------------------------- */
+.progress-ring {
+  position: relative;
+  width: 64px;
+  height: 64px;
+}
+
+.progress-ring svg {
+  transform: rotate(-90deg);
+}
+
+.progress-ring circle {
+  fill: none;
+  stroke-width: 6;
+}
+
+.progress-ring .ring-bg {
+  stroke: var(--color-border);
+}
+
+.progress-ring .ring-fill {
+  stroke: var(--color-amber);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.5s ease;
+}
+
+.progress-ring-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+/* ---------------------------------------------------------------------------
+   Buttons (override Bootstrap defaults to match the palette)
+   --------------------------------------------------------------------------- */
+.btn-brand {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: #fff;
+}
+
+.btn-brand:hover, .btn-brand:focus {
+  background: var(--color-ink-light);
+  border-color: var(--color-ink-light);
+  color: #fff;
+}
+
+.btn-amber {
+  background: var(--color-amber);
+  border-color: var(--color-amber);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.btn-amber:hover, .btn-amber:focus {
+  background: var(--color-amber-light);
+  border-color: var(--color-amber-light);
+  color: var(--color-ink);
+}
+
+.btn:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--color-amber);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+   Badges (status pills)
+   --------------------------------------------------------------------------- */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 11px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.status-pill.pill-success { background: rgba(58, 140, 92, 0.12); color: var(--color-success); }
+.status-pill.pill-warning { background: rgba(217, 142, 63, 0.14); color: #a8651f; }
+.status-pill.pill-danger  { background: rgba(192, 57, 43, 0.1); color: var(--color-danger); }
+.status-pill.pill-neutral { background: var(--color-border); color: var(--color-slate); }
+.status-pill.pill-info    { background: rgba(27, 42, 74, 0.08); color: var(--color-ink); }
+
+/* ---------------------------------------------------------------------------
+   Empty states
+   --------------------------------------------------------------------------- */
+.empty-state {
+  text-align: center;
+  padding: 56px 24px;
+  color: var(--color-slate);
+}
+
+.empty-state i {
+  font-size: 2.2rem;
+  color: var(--color-border);
+  margin-bottom: 12px;
+  display: block;
+}
+
+/* ---------------------------------------------------------------------------
+   Skeleton loaders
+   --------------------------------------------------------------------------- */
+.skeleton {
+  background: linear-gradient(90deg, var(--color-border) 25%, #eef1f5 37%, var(--color-border) 63%);
+  background-size: 400% 100%;
+  animation: skeleton-loading 1.4s ease infinite;
+  border-radius: var(--radius-sm);
+}
+
+@keyframes skeleton-loading {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+
+/* ---------------------------------------------------------------------------
+   Toast notifications (lightweight, no bootstrap JS dependency)
+   --------------------------------------------------------------------------- */
+.toast-stack {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.app-toast {
+  background: var(--color-ink);
+  color: #fff;
+  padding: 13px 18px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-elevated);
+  font-size: 0.88rem;
+  min-width: 260px;
+  max-width: 360px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  animation: toast-in 0.2s ease;
+}
+
+.app-toast.toast-error { background: var(--color-danger); }
+.app-toast.toast-success { background: var(--color-success); }
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------------------------------------------------------------------------
+   Auth pages (login/register/forgot-password)
+   --------------------------------------------------------------------------- */
+.auth-shell {
+  min-height: 100vh;
+  display: flex;
+}
+
+.auth-aside {
+  flex: 1;
+  background: var(--color-ink);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 64px;
+  position: relative;
+  overflow: hidden;
+}
+
+.auth-aside::before {
+  content: '';
+  position: absolute;
+  width: 480px;
+  height: 480px;
+  border: 1px solid rgba(217, 142, 63, 0.18);
+  border-radius: 50%;
+  top: -120px;
+  right: -160px;
+}
+
+.auth-aside::after {
+  content: '';
+  position: absolute;
+  width: 320px;
+  height: 320px;
+  border: 1px solid rgba(217, 142, 63, 0.18);
+  border-radius: 50%;
+  bottom: -100px;
+  right: -60px;
+}
+
+.auth-aside-content {
+  position: relative;
+  z-index: 1;
+  max-width: 420px;
+}
+
+.auth-form-side {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+  background: var(--color-bg);
+}
+
+.auth-form-card {
+  width: 100%;
+  max-width: 420px;
+}
+
+@media (max-width: 860px) {
+  .auth-aside { display: none; }
+}

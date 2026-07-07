@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard — Alumni Connect</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<link href="../../css/design-system.css" rel="stylesheet">
+</head>
+<body>
+
+<div class="app-shell">
+  <div id="shellSidebarSlot"></div>
+  <div class="main-content">
+    <div id="shellTopbarSlot"></div>
+
+    <main class="page-body">
+
+      <div class="row g-3 mb-4" id="statTilesRow">
+        <!-- stat tiles injected here -->
+      </div>
+
+      <div class="row g-3">
+        <div class="col-lg-7">
+          <div class="card-surface p-4 h-100">
+            <h3 class="display-font fs-5 mb-3">Students &amp; Alumni by Department</h3>
+            <canvas id="departmentChart" height="220"></canvas>
+          </div>
+        </div>
+        <div class="col-lg-5">
+          <div class="card-surface p-4 h-100">
+            <h3 class="display-font fs-5 mb-3">Recent Activity</h3>
+            <div id="activityFeed">
+              <!-- activity rows injected here -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="../../js/api.js"></script>
+<script src="../../js/ui.js"></script>
+<script src="../../js/layout.js"></script>
+<script>
+  const user = Auth.guard('ADMIN');
+  if (user) {
+    renderAppShell('dashboard', 'Dashboard');
+    loadDashboard();
+  }
+
+  const STAT_TILES = [
+    { key: 'totalStudents', label: 'Total Students', icon: 'bi-mortarboard' },
+    { key: 'totalAlumni', label: 'Total Alumni', icon: 'bi-people' },
+    { key: 'totalEvents', label: 'Total Events', icon: 'bi-calendar-event' },
+    { key: 'totalJobPosts', label: 'Total Job Posts', icon: 'bi-briefcase' },
+  ];
+
+  async function loadDashboard() {
+    const tilesRow = document.getElementById('statTilesRow');
+    renderSkeletonRows(tilesRow, 1, 100);
+
+    try {
+      const res = await Api.get('/admin/dashboard/stats');
+      const stats = res.data;
+      renderStatTiles(stats);
+      renderDepartmentChart(stats);
+      renderActivityFeed(stats.recentActivities);
+    } catch (err) {
+      showApiError(err, 'Could not load dashboard stats.');
+      renderEmptyState(tilesRow, { icon: 'bi-exclamation-triangle', title: 'Could not load dashboard' });
+    }
+  }
+
+  function renderStatTiles(stats) {
+    const row = document.getElementById('statTilesRow');
+    row.innerHTML = STAT_TILES.map(tile => `
+      <div class="col-6 col-lg-3">
+        <div class="stat-tile">
+          <div>
+            <div class="stat-tile-label">${tile.label}</div>
+            <div class="stat-tile-value">${(stats[tile.key] ?? 0).toLocaleString()}</div>
+          </div>
+          <div class="stat-tile-icon"><i class="bi ${tile.icon}"></i></div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function renderDepartmentChart(stats) {
+    const studentMap = Object.fromEntries((stats.studentsByDepartment || []).map(d => [d.department, d.count]));
+    const alumniMap = Object.fromEntries((stats.alumniByDepartment || []).map(d => [d.department, d.count]));
+    const allDepartments = Array.from(new Set([...Object.keys(studentMap), ...Object.keys(alumniMap)])).sort();
+
+    if (allDepartments.length === 0) {
+      document.getElementById('departmentChart').replaceWith(
+        Object.assign(document.createElement('div'), { className: 'empty-state', innerHTML: '<i class="bi bi-bar-chart"></i>No department data yet' })
+      );
+      return;
+    }
+
+    new Chart(document.getElementById('departmentChart'), {
+      type: 'bar',
+      data: {
+        labels: allDepartments,
+        datasets: [
+          { label: 'Students', data: allDepartments.map(d => studentMap[d] || 0), backgroundColor: '#1b2a4a', borderRadius: 4 },
+          { label: 'Alumni', data: allDepartments.map(d => alumniMap[d] || 0), backgroundColor: '#d98e3f', borderRadius: 4 },
+        ],
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { position: 'bottom' } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+      },
+    });
+  }
+
+  function renderActivityFeed(activities) {
+    const feed = document.getElementById('activityFeed');
+    if (!activities || activities.length === 0) {
+      renderEmptyState(feed, { icon: 'bi-clock-history', title: 'No recent activity yet' });
+      return;
+    }
+    const iconMap = {
+      NEW_STUDENT: 'bi-mortarboard', NEW_ALUMNI: 'bi-people',
+      JOB_POSTED: 'bi-briefcase', DONATION: 'bi-heart',
+    };
+    feed.innerHTML = activities.map(a => `
+      <div class="d-flex gap-3 align-items-start py-2 border-bottom">
+        <div class="stat-tile-icon" style="width:34px;height:34px;font-size:0.85rem;flex-shrink:0;">
+          <i class="bi ${iconMap[a.type] || 'bi-dot'}"></i>
+        </div>
+        <div class="flex-grow-1">
+          <div class="small">${escapeHtml(a.description)}</div>
+          <div class="text-secondary" style="font-size:0.75rem;">${formatDateTime(a.timestamp)}</div>
+        </div>
+      </div>
+    `).join('');
+  }
+</script>
+</body>
+</html>

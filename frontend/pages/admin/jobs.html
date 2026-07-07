@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jobs — Alumni Connect</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<link href="../../css/design-system.css" rel="stylesheet">
+</head>
+<body>
+
+<div class="app-shell">
+  <div id="shellSidebarSlot"></div>
+  <div class="main-content">
+    <div id="shellTopbarSlot"></div>
+
+    <main class="page-body">
+      <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div class="d-flex gap-2 flex-grow-1" style="max-width:480px;">
+          <input type="search" class="form-control" id="searchInput" placeholder="Search by title or company...">
+          <select class="form-select" id="statusFilter" style="max-width:150px;">
+            <option value="">All statuses</option>
+            <option value="OPEN">Open</option>
+            <option value="CLOSED">Closed</option>
+            <option value="EXPIRED">Expired</option>
+          </select>
+        </div>
+        <button class="btn btn-amber" id="addJobBtn">
+          <i class="bi bi-plus-lg me-1"></i> Post Job
+        </button>
+      </div>
+
+      <div class="card-surface">
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr class="text-secondary small text-uppercase">
+                <th class="ps-4">Title</th>
+                <th>Company</th>
+                <th>Type</th>
+                <th>Deadline</th>
+                <th>Applicants</th>
+                <th>Status</th>
+                <th class="text-end pe-4">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="jobsTableBody">
+              <tr><td colspan="7" class="p-4"><div class="skeleton" style="height:40px;"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <nav class="d-flex justify-content-between align-items-center mt-3">
+        <div class="text-secondary small" id="resultsSummary"></div>
+        <ul class="pagination mb-0" id="paginationControls"></ul>
+      </nav>
+    </main>
+  </div>
+</div>
+
+<!-- Add/Edit Job Modal -->
+<div class="modal fade" id="jobModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <form id="jobForm">
+        <div class="modal-header">
+          <h5 class="modal-title display-font" id="jobModalTitle">Post Job</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" name="jobId">
+          <div class="row g-3">
+            <div class="col-6">
+              <label class="form-label fw-medium">Job title</label>
+              <input class="form-control" name="title" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label fw-medium">Company name</label>
+              <input class="form-control" name="companyName" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label fw-medium">Job type</label>
+              <select class="form-select" name="jobType" required>
+                <option value="FULL_TIME">Full-time</option>
+                <option value="PART_TIME">Part-time</option>
+                <option value="INTERNSHIP">Internship</option>
+                <option value="CONTRACT">Contract</option>
+                <option value="REMOTE">Remote</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label fw-medium">Location</label>
+              <input class="form-control" name="location" placeholder="e.g. Bengaluru, India">
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-medium">Description</label>
+              <textarea class="form-control" name="description" rows="3" required></textarea>
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-medium">Requirements <span class="text-secondary">(optional)</span></label>
+              <textarea class="form-control" name="requirements" rows="2"></textarea>
+            </div>
+            <div class="col-4">
+              <label class="form-label fw-medium">Min. experience (yrs)</label>
+              <input type="number" step="0.5" min="0" class="form-control" name="minExperience" value="0">
+            </div>
+            <div class="col-4">
+              <label class="form-label fw-medium">Salary range</label>
+              <input class="form-control" name="salaryRange" placeholder="e.g. 10-15 LPA">
+            </div>
+            <div class="col-4">
+              <label class="form-label fw-medium">Application deadline</label>
+              <input type="date" class="form-control" name="applicationDeadline">
+            </div>
+            <div class="col-6 d-none" id="statusField">
+              <label class="form-label fw-medium">Status</label>
+              <select class="form-select" name="status">
+                <option value="OPEN">Open</option>
+                <option value="CLOSED">Closed</option>
+                <option value="EXPIRED">Expired</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-brand" id="saveJobBtn">Save Job</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Applicants Modal -->
+<div class="modal fade" id="applicantsModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title display-font">Applicants — <span id="applicantsJobTitle"></span></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <thead>
+              <tr class="text-secondary small text-uppercase">
+                <th>Applicant</th><th>Applied</th><th>Status</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="applicantsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../../js/api.js"></script>
+<script src="../../js/ui.js"></script>
+<script src="../../js/layout.js"></script>
+<script>
+  const user = Auth.guard('ADMIN');
+  if (user) {
+    renderAppShell('jobs', 'Jobs');
+    init();
+  }
+
+  let currentPage = 0;
+  const pageSize = 10;
+  let searchDebounce = null;
+  let jobModal, applicantsModal;
+  let jobDataCache = {};
+
+  function init() {
+    jobModal = new bootstrap.Modal(document.getElementById('jobModal'));
+    applicantsModal = new bootstrap.Modal(document.getElementById('applicantsModal'));
+
+    loadJobs();
+
+    document.getElementById('searchInput').addEventListener('input', () => {
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => { currentPage = 0; loadJobs(); }, 350);
+    });
+    document.getElementById('statusFilter').addEventListener('change', () => { currentPage = 0; loadJobs(); });
+    document.getElementById('addJobBtn').addEventListener('click', () => openJobModal(null));
+    document.getElementById('jobForm').addEventListener('submit', saveJob);
+
+    document.getElementById('jobModal').addEventListener('hidden.bs.modal', () => {
+      document.getElementById('jobForm').reset();
+      renderFieldErrors(document.getElementById('jobForm'), null);
+    });
+  }
+
+  async function loadJobs() {
+    const tbody = document.getElementById('jobsTableBody');
+    tbody.innerHTML = `<tr><td colspan="7" class="p-4"><div class="skeleton" style="height:40px;"></div></td></tr>`;
+
+    const keyword = document.getElementById('searchInput').value.trim();
+    const status = document.getElementById('statusFilter').value;
+    const params = new URLSearchParams({ page: currentPage, size: pageSize });
+    if (keyword) params.set('keyword', keyword);
+    if (status) params.set('status', status);
+
+    try {
+      const res = await Api.get(`/jobs?${params.toString()}`);
+      renderJobsTable(res.data);
+      renderPagination(res.data);
+    } catch (err) {
+      showApiError(err, 'Could not load jobs.');
+      renderEmptyState(tbody.parentElement.parentElement, { icon: 'bi-exclamation-triangle', title: 'Could not load jobs' });
+    }
+  }
+
+  function renderJobsTable(paged) {
+    const tbody = document.getElementById('jobsTableBody');
+    jobDataCache = {};
+    if (!paged.content || paged.content.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><i class="bi bi-briefcase"></i>No jobs found</div></td></tr>`;
+      return;
+    }
+    paged.content.forEach(j => { jobDataCache[j.jobId] = j; });
+
+    tbody.innerHTML = paged.content.map(j => `
+      <tr>
+        <td class="ps-4 fw-medium">${escapeHtml(j.title)}</td>
+        <td class="text-secondary">${escapeHtml(j.companyName)}</td>
+        <td><span class="status-pill pill-neutral">${escapeHtml(j.jobType)}</span></td>
+        <td class="small">${j.applicationDeadline ? formatDate(j.applicationDeadline) : '—'}</td>
+        <td>
+          <button class="btn btn-sm btn-link p-0" onclick="viewApplicants(${j.jobId})">${j.applicantCount} applicant${j.applicantCount === 1 ? '' : 's'}</button>
+        </td>
+        <td><span class="status-pill ${statusPillClass(j.status)}">${j.status}</span></td>
+        <td class="text-end pe-4">
+          <button class="btn btn-sm btn-outline-secondary" onclick="openJobModal(jobDataCache[${j.jobId}])" title="Edit"><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-sm btn-outline-danger" onclick="deleteJob(${j.jobId})" title="Delete"><i class="bi bi-trash"></i></button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function renderPagination(paged) {
+    document.getElementById('resultsSummary').textContent =
+      `Showing ${paged.content.length} of ${paged.totalElements} jobs`;
+    const ul = document.getElementById('paginationControls');
+    ul.innerHTML = '';
+    for (let i = 0; i < paged.totalPages; i++) {
+      const li = document.createElement('li');
+      li.className = `page-item ${i === paged.pageNumber ? 'active' : ''}`;
+      li.innerHTML = `<button class="page-link">${i + 1}</button>`;
+      li.querySelector('button').addEventListener('click', () => { currentPage = i; loadJobs(); });
+      ul.appendChild(li);
+    }
+  }
+
+  function openJobModal(job) {
+    const form = document.getElementById('jobForm');
+    const isEdit = !!job;
+    document.getElementById('jobModalTitle').textContent = isEdit ? 'Edit Job' : 'Post Job';
+    document.getElementById('statusField').classList.toggle('d-none', !isEdit);
+
+    if (isEdit) {
+      form.jobId.value = job.jobId;
+      form.title.value = job.title || '';
+      form.companyName.value = job.companyName || '';
+      form.jobType.value = job.jobType || 'FULL_TIME';
+      form.location.value = job.location || '';
+      form.description.value = job.description || '';
+      form.requirements.value = job.requirements || '';
+      form.minExperience.value = job.minExperience ?? 0;
+      form.salaryRange.value = job.salaryRange || '';
+      form.applicationDeadline.value = job.applicationDeadline || '';
+      form.status.value = job.status || 'OPEN';
+    } else {
+      form.reset();
+      form.jobId.value = '';
+    }
+    jobModal.show();
+  }
+
+  async function saveJob(e) {
+    e.preventDefault();
+    const form = e.target;
+    const btn = document.getElementById('saveJobBtn');
+    renderFieldErrors(form, null);
+
+    const jobId = form.jobId.value;
+    const isEdit = !!jobId;
+
+    const basePayload = {
+      title: form.title.value.trim(),
+      companyName: form.companyName.value.trim(),
+      jobType: form.jobType.value,
+      location: form.location.value.trim() || null,
+      description: form.description.value.trim(),
+      requirements: form.requirements.value.trim() || null,
+      minExperience: form.minExperience.value ? parseFloat(form.minExperience.value) : 0,
+      salaryRange: form.salaryRange.value.trim() || null,
+      applicationDeadline: form.applicationDeadline.value || null, // "YYYY-MM-DD" — matches LocalDate's default Jackson format directly
+    };
+
+    try {
+      setButtonLoading(btn, true, 'Saving...');
+      if (isEdit) {
+        await Api.put(`/jobs/${jobId}`, { ...basePayload, status: form.status.value });
+        showToast('Job updated successfully', 'success');
+      } else {
+        await Api.post('/jobs', basePayload);
+        showToast('Job posted successfully', 'success');
+      }
+      jobModal.hide();
+      loadJobs();
+    } catch (err) {
+      if (err.fieldErrors) renderFieldErrors(form, err.fieldErrors);
+      else showApiError(err, 'Could not save job.');
+    } finally {
+      setButtonLoading(btn, false);
+    }
+  }
+
+  async function deleteJob(jobId) {
+    const job = jobDataCache[jobId];
+    const title = job ? job.title : 'this job';
+    if (!confirm(`Delete "${title}"? All applications for this job will also be removed. This cannot be undone.`)) return;
+    try {
+      await Api.delete(`/jobs/${jobId}`);
+      showToast('Job deleted', 'success');
+      loadJobs();
+    } catch (err) {
+      showApiError(err, 'Could not delete job.');
+    }
+  }
+
+  let applicantsDataCache = {};
+
+  async function viewApplicants(jobId) {
+    const job = jobDataCache[jobId];
+    document.getElementById('applicantsJobTitle').textContent = job ? job.title : '';
+    const tbody = document.getElementById('applicantsTableBody');
+    tbody.innerHTML = `<tr><td colspan="4"><div class="skeleton" style="height:30px;"></div></td></tr>`;
+    applicantsModal.show();
+
+    try {
+      const res = await Api.get(`/jobs/${jobId}/applicants?page=0&size=50`);
+      renderApplicantsTable(res.data.content);
+    } catch (err) {
+      showApiError(err, 'Could not load applicants.');
+    }
+  }
+
+  function renderApplicantsTable(applications) {
+    applicantsDataCache = {};
+    const tbody = document.getElementById('applicantsTableBody');
+    if (!applications || applications.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="4" class="text-center text-secondary py-4">No applications yet</td></tr>`;
+      return;
+    }
+    applications.forEach(app => { applicantsDataCache[app.applicationId] = app; });
+
+    tbody.innerHTML = applications.map(app => `
+      <tr>
+        <td>${escapeHtml(app.studentName)}<div class="text-secondary small">${escapeHtml(app.studentEmail)}</div></td>
+        <td class="small">${formatDateTime(app.appliedAt)}</td>
+        <td><span class="status-pill ${statusPillClass(app.status)}">${escapeHtml(app.status)}</span></td>
+        <td>
+          <select class="form-select form-select-sm" onchange="updateApplicationStatus(${app.applicationId}, this.value)" style="width:140px;">
+            <option value="">Update status...</option>
+            <option value="APPLIED">Applied</option>
+            <option value="UNDER_REVIEW">Under Review</option>
+            <option value="SHORTLISTED">Shortlisted</option>
+            <option value="REJECTED">Rejected</option>
+            <option value="SELECTED">Selected</option>
+          </select>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  async function updateApplicationStatus(applicationId, status) {
+    if (!status) return;
+    const app = applicantsDataCache[applicationId];
+    try {
+      await Api.patch(`/jobs/applications/${applicationId}/status?status=${status}`);
+      showToast('Application status updated', 'success');
+      if (app) viewApplicants(app.jobId);
+    } catch (err) {
+      showApiError(err, 'Could not update application status.');
+    }
+  }
+</script>
+</body>
+</html>
